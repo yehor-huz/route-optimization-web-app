@@ -1,0 +1,52 @@
+
+
+services:
+  # 1. База Даних
+  db:
+    image: mysql:8.0
+    container_name: ros_db
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql # Зберігаємо дані навіть якщо видалимо контейнер
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. Backend (Python API)
+  backend:
+    build: ./backend
+    container_name: ros_backend
+    volumes:
+      - ./backend:/app # "Гаряче" перезавантаження коду без перебудови образу
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: mysql+pymysql://root:${DB_PASSWORD}@db/${DB_NAME}
+      SECRET_KEY: ${SECRET_KEY}
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+    depends_on:
+      db:
+        condition: service_healthy # Чекаємо поки база реально завантажиться
+
+  # 3. Frontend (React)
+  frontend:
+    build: ./frontend
+    container_name: ros_frontend
+    volumes:
+      - ./frontend:/app # Дозволяє редагувати код і бачити зміни миттєво
+      - /app/node_modules # Щоб локальні modules не перетирали контейнерні
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:

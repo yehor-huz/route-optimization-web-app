@@ -1,0 +1,4 @@
+ros/
+img/
+node_modules/
+.env
