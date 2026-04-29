@@ -37,7 +37,7 @@ const LoginPage = () => {
 
     return (
         <div className="min-h-screen flex items-center justify-center bg-gray-100 font-sans">
-            <div className="bg-white p-8 rounded-3xl shadow-xl w-96 border-t-8 border-[#4ADE80]">
+            <div className="bg-white p-8 rounded-3xl shadow-xl w-96 border-t-8 border-green">
                 <h2 className="text-3xl font-bold mb-6 text-center text-gray-800">ROS Login</h2>
                 
                 {error && (
@@ -51,7 +51,7 @@ const LoginPage = () => {
                         <input 
                             type="text" 
                             placeholder="Логін" 
-                            className="w-full p-3 border border-gray-300 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#4ADE80] transition"
+                            className="w-full p-3 border border-gray-300 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-green transition"
                             value={username} 
                             onChange={e => setUsername(e.target.value)}
                             required
@@ -61,7 +61,7 @@ const LoginPage = () => {
                         <input 
                             type="password" 
                             placeholder="Пароль" 
-                            className="w-full p-3 border border-gray-300 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#4ADE80] transition"
+                            className="w-full p-3 border border-gray-300 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-green transition"
                             value={password} 
                             onChange={e => setPassword(e.target.value)}
                             required
@@ -69,7 +69,7 @@ const LoginPage = () => {
                     </div>
                     <button 
                         type="submit" 
-                        className="w-full bg-[#4ADE80] text-black font-bold py-3 rounded-xl hover:brightness-95 transition shadow-md active:scale-95"
+                        className="w-full bg-green text-black font-bold py-3 rounded-xl hover:brightness-95 transition shadow-md active:scale-95"
                     >
                         Увійти
                     </button>

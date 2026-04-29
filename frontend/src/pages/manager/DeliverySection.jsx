@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
-import { MapPin, Clock, Trash2, Plus, Play, Navigation } from 'lucide-react';
+import { MapPin, Clock, Trash2, Plus, Play } from 'lucide-react';
 
 const DeliverySection = ({ onBack }) => {
     const [drivers, setDrivers] = useState([]);
@@ -8,8 +8,10 @@ const DeliverySection = ({ onBack }) => {
     const [points, setPoints] = useState([{ address: '', start_time: '10:00', end_time: '12:00', description: '' }]);
 
     useEffect(() => {
-        api.get('/workers/').then(r => {
+        api.get('/workers/?status=free').then(r => {
             setDrivers(r.data.filter(w => w.position === 'driver'));
+        }).catch(err => {
+            console.error("Error fetching available drivers", err);
         });
     }, []);
 
@@ -18,18 +20,19 @@ const DeliverySection = ({ onBack }) => {
     };
 
     const handleCreate = async () => {
-        if (selectedDrivers.length === 0) return alert("Оберіть хоча б одного водія!");
-        if (points.some(p => !p.address)) return alert("Вкажіть адреси для всіх точок!");
+        if (selectedDrivers.length === 0) return alert("Оберіть хоча б одного водія");
+        if (points.some(p => !p.address)) return alert("Вкажіть адреси для всіх точок");
 
         try {
             await api.post('/orders/batch', {
                 order_data: points,
                 driver_ids: selectedDrivers
             });
-            alert("Доставку успішно розраховано та розподілено!");
+            alert("Доставку успішно розраховано та розподілено");
             onBack();
         } catch (err) {
-            alert("Помилка при створенні доставки");
+            console.error("Batch creation error:", err);
+            alert(err.response?.data?.detail || "Помилка при створенні доставки");
         }
     };
 
@@ -41,24 +44,31 @@ const DeliverySection = ({ onBack }) => {
             </div>
             
             <div className="flex flex-col md:flex-row gap-6 h-full overflow-hidden">
-                {/* Список водіїв */}
                 <div className="w-full md:w-1/3 flex flex-col gap-3 overflow-y-auto pr-2">
                     <p className="font-black text-gray-400 uppercase text-xs mb-2">Доступні водії</p>
                     {drivers.map(d => (
                         <div key={d.id} onClick={() => toggleDriver(d.id)}
                             className={`p-4 rounded-3xl cursor-pointer border-2 transition-all ${selectedDrivers.includes(d.id) ? 'bg-[#56FF2B] border-black shadow-md translate-x-2' : 'bg-gray-100 border-transparent hover:bg-gray-200'}`}>
-                            <div className="font-bold text-lg">{d.full_name}</div>
+                            <div className="font-bold text-lg">{d.full_name || d.username}</div>
                             <div className="text-sm opacity-60">Графік: {d.start_time}-{d.end_time}</div>
                         </div>
                     ))}
+                    {drivers.length === 0 && (
+                        <div className="text-sm text-red-500 p-4 bg-red-50 rounded-3xl border border-red-100">
+                            Немає вільних водіїв
+                        </div>
+                    )}
                 </div>
 
-                {/* Список точок */}
                 <div className="w-full md:w-2/3 bg-gray-100 rounded-[40px] p-6 flex flex-col relative overflow-hidden shadow-inner border border-gray-200">
                     <div className="flex-1 overflow-y-auto space-y-4 mb-24 pr-2">
                         {points.map((p, idx) => (
                             <div key={idx} className="bg-white p-5 rounded-[30px] shadow-sm border border-gray-200 flex flex-col gap-4 relative">
-                                <button onClick={() => setPoints(points.filter((_, i) => i !== idx))} className="absolute top-4 right-4 text-red-400 hover:text-red-600"><Trash2 size={20}/></button>
+                                {points.length > 1 && (
+                                    <button onClick={() => setPoints(points.filter((_, i) => i !== idx))} className="absolute top-4 right-4 text-red-400 hover:text-red-600">
+                                        <Trash2 size={20}/>
+                                    </button>
+                                )}
                                 
                                 <div className="flex items-center gap-3 bg-gray-50 p-3 rounded-2xl border">
                                     <MapPin size={20} className="text-[#56FF2B]"/>
@@ -79,15 +89,20 @@ const DeliverySection = ({ onBack }) => {
                                         }}/>
                                     </div>
                                 </div>
+                                <div className="flex items-center gap-3 bg-gray-50 p-3 rounded-2xl border">
+                                    <input className="bg-transparent w-full text-sm outline-none" placeholder="Коментар (опціонально)..." value={p.description || ''} onChange={e => {
+                                        const n = [...points]; n[idx].description = e.target.value; setPoints(n);
+                                    }}/>
+                                </div>
                             </div>
                         ))}
-                        <button onClick={() => setPoints([...points, {address: '', start_time: '10:00', end_time: '12:00'}])}
+                        <button onClick={() => setPoints([...points, {address: '', start_time: '10:00', end_time: '12:00', description: ''}])}
                             className="w-full border-4 border-dashed border-gray-300 rounded-[30px] p-6 text-gray-400 font-black hover:bg-white hover:text-[#56FF2B] transition-all flex items-center justify-center gap-2 uppercase">
                             <Plus size={24}/> Додати точку
                         </button>
                     </div>
 
-                    <button onClick={handleCreate} className="absolute bottom-6 left-6 right-6 bg-black text-[#56FF2B] py-5 rounded-full font-black text-xl shadow-2xl hover:scale-[1.02] transition-all flex items-center justify-center gap-3 uppercase tracking-tighter">
+                    <button onClick={handleCreate} disabled={selectedDrivers.length === 0 || points.length === 0} className="absolute bottom-6 left-6 right-6 bg-black text-[#56FF2B] py-5 rounded-full font-black text-xl shadow-2xl hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 transition-all flex items-center justify-center gap-3 uppercase tracking-tighter">
                         <Play fill="#56FF2B" size={24}/> Розрахувати маршрути
                     </button>
                 </div>

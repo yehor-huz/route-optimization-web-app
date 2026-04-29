@@ -6,6 +6,7 @@ import MainMenu from './manager/MainMenu';
 import EmployeesSection from './manager/EmployeesSection';
 import FleetSection from './manager/FleetSection';
 import DeliverySection from './manager/DeliverySection';
+import CompanySection from './manager/CompanySection';
 
 const ManagerDashboard = () => {
     const { user, logout } = useAuth();
@@ -18,6 +19,8 @@ const ManagerDashboard = () => {
             case 'employees': return <EmployeesSection {...props} />;
             case 'fleet':     return <FleetSection {...props} />;
             case 'delivery':  return <DeliverySection {...props} />;
+            case 'company':  return <CompanySection {...props} />;
+            case 'map':  return <MapSection {...props} />;
             default:          return <MainMenu setActiveTab={setActiveTab} />;
         }
     };

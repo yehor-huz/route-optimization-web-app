@@ -9,7 +9,6 @@ from app.core.security import SECRET_KEY, ALGORITHM
 
 router = APIRouter(tags=["Authentication"])
 
-# --- ОСЬ ЦЬОГО РЯДКА НЕ ВИСТАЧАЛО ---
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
 @router.post("/token", response_model=schemas.Token)
@@ -26,7 +25,6 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
         "name": user.full_name
     }
 
-# Функція для отримання поточного користувача з токена
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(database.get_db)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

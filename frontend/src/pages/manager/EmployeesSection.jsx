@@ -1,145 +1,224 @@
-import React, { useState, useEffect } from 'react';
-import api from '../../api/axios';
-import { User, Clock, Truck, PlusCircle, Edit2, Trash2, X, Save } from 'lucide-react';
+// frontend/src/pages/manager/EmployeesSection.jsx
+import { useState, useEffect } from "react";
+import axios from "../../api/axios";
+import { UserPlus, Edit2, Trash2, Shield, User } from "lucide-react";
 
-const EmployeesSection = ({ onBack }) => {
-    const [workers, setWorkers] = useState([]);
-    const [cars, setCars] = useState([]);
-    const [selectedWorker, setSelectedWorker] = useState(null);
-    const [isEditing, setIsEditing] = useState(false);
-    const [refresh, setRefresh] = useState(0);
+export default function EmployeesSection({ onBack }) {
+  const [workers, setWorkers] = useState([]);
+  const [editingId, setEditingId] = useState(null);
+  const [formData, setFormData] = useState({
+    username: "",
+    full_name: "",
+    position: "driver",
+    status: "free",
+    password: "",
+  });
 
-    const [formData, setFormData] = useState({
-        username: '', password: '', full_name: '', position: 'driver', start_time: '09:00', end_time: '18:00', car_id: ''
+  useEffect(() => {
+    fetchWorkers();
+  }, []);
+
+  const fetchWorkers = async () => {
+    try {
+      const response = await axios.get("/workers/");
+      setWorkers(response.data);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const handleEdit = (worker) => {
+    setEditingId(worker.id);
+    setFormData({
+      username: worker.username,
+      full_name: worker.full_name || "",
+      position: worker.position,
+      status: worker.status,
+      password: "", 
     });
+  };
 
-    useEffect(() => {
-        api.get('/workers/').then(r => setWorkers(r.data));
-        api.get('/cars/').then(r => setCars(r.data));
-    }, [refresh]);
+  const handleSave = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = { ...formData };
+      if (!payload.password) delete payload.password;
 
-    const handleSave = async (e) => {
-        e.preventDefault();
-        try {
-            const payload = { ...formData, car_id: formData.car_id ? parseInt(formData.car_id) : 0 };
-            if (isEditing && selectedWorker) {
-                await api.put(`/workers/${selectedWorker.id}`, payload);
-            } else {
-                await api.post('/workers/', payload);
-            }
-            setRefresh(p => p + 1);
-            resetForm();
-        } catch (err) { alert("Помилка збереження"); }
-    };
-    const handleDelete = async () => {
-        // Перше стандартне підтвердження
-        if (!window.confirm("Видалити цього працівника?")) return;
+      if (editingId) {
+        await axios.put(`/workers/${editingId}`, payload);
+      } else {
+        await axios.post("/workers/", payload);
+      }
+      
+      setEditingId(null);
+      setFormData({ username: "", full_name: "", position: "driver", status: "free", password: "" });
+      fetchWorkers();
+    } catch (error) {
+      console.error(error);
+    }
+  };
 
-        try {
-            // Спроба 1: Звичайне видалення
-            await api.delete(`/workers/${selectedWorker.id}`);
-            
-            // Якщо все ок
-            setRefresh(p => p + 1);
-            resetForm();
-            
-        } catch (err) {
-            // Перевіряємо, чи це наша спеціальна помилка "409 Conflict"
-            if (err.response && err.response.status === 409) {
-                
-                // Показуємо повідомлення з бекенду ("У водія є Х замовлень...")
-                const message = err.response.data.detail || "Є активні замовлення.";
-                
-                // Друге підтвердження (Force Delete)
-                if (window.confirm(`${message}\n\nВидалити примусово і скинути замовлення?`)) {
-                    try {
-                        // Спроба 2: Видалення з прапорцем force=true
-                        await api.delete(`/workers/${selectedWorker.id}?force=true`);
-                        setRefresh(p => p + 1);
-                        resetForm();
-                        alert("Працівника видалено, замовлення відв'язано.");
-                    } catch (forceErr) {
-                        alert("Помилка примусового видалення: " + forceErr.message);
-                    }
-                }
-            } else {
-                // Інші помилки (наприклад, 500 або мережа)
-                alert("Помилка видалення: " + (err.response?.data?.detail || err.message));
-            }
+  const handleDelete = async (id) => {
+    try {
+      await axios.delete(`/workers/${id}`);
+      fetchWorkers();
+    } catch (error) {
+      if (error.response?.status === 409) {
+        if (window.confirm(error.response.data.detail)) {
+          await axios.delete(`/workers/${id}?force=true`);
+          fetchWorkers();
         }
-    };
+      } else {
+        console.error(error);
+      }
+    }
+  };
 
-    const resetForm = () => {
-        setSelectedWorker(null);
-        setIsEditing(false);
-        setFormData({ username: '', password: '', full_name: '', position: 'driver', start_time: '09:00', end_time: '18:00', car_id: '' });
-    };
+  return (
+    <div className="p-6 h-full flex flex-col bg-gray-50">
+      
+      <div className="flex justify-between items-center mb-6">
+        <button onClick={onBack} className="text-gray-500 hover:text-black font-bold text-lg">← Назад</button>
+        <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+          <User className="w-6 h-6 text-blue-600" />
+          Керування працівниками
+        </h2>
+      </div>
 
-    return (
-        <div className="h-full flex flex-col animate-in fade-in duration-300">
-            <button onClick={onBack} className="self-start text-gray-500 hover:text-black font-bold mb-4">← Назад</button>
-            <div className="flex flex-col md:flex-row gap-8 h-full overflow-hidden">
-                <div className="w-full md:w-1/3 flex flex-col gap-3 overflow-y-auto pr-2">
-                    <div onClick={resetForm} className={`p-6 rounded-3xl cursor-pointer border-2 transition shadow-sm flex items-center justify-center gap-2 font-black ${!selectedWorker && !isEditing ? 'bg-[#56FF2B] border-black' : 'bg-gray-100 border-transparent'}`}>
-                        <PlusCircle /> НОВИЙ ПРАЦІВНИК
-                    </div>
-                    {workers.map(w => (
-                        <div key={w.id} onClick={() => { setSelectedWorker(w); setIsEditing(false); }} 
-                             className={`p-5 rounded-3xl cursor-pointer border-2 transition ${selectedWorker?.id === w.id ? 'bg-[#56FF2B] border-black shadow-md' : 'bg-gray-50 border-transparent hover:bg-gray-100'}`}>
-                            <div className="font-black text-lg uppercase tracking-tighter">{w.full_name}</div>
-                            <div className="text-xs font-bold opacity-50 uppercase">{w.position}</div>
-                        </div>
-                    ))}
-                </div>
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+        <h3 className="text-lg font-semibold mb-4 text-gray-700 flex items-center gap-2">
+          <UserPlus className="w-5 h-5 text-gray-500" />
+          {editingId ? "Редагувати працівника" : "Новий працівник"}
+        </h3>
+        <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Логін</label>
+            <input
+              type="text"
+              value={formData.username}
+              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">ПІБ</label>
+            <input
+              type="text"
+              value={formData.full_name}
+              onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              {editingId ? "Новий пароль" : "Пароль"}
+            </label>
+            <input
+              type="password"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+              required={!editingId}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Роль</label>
+            <select
+              value={formData.position}
+              onChange={(e) => setFormData({ ...formData, position: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+            >
+              <option value="driver">Водій</option>
+              <option value="manager">Менеджер</option>
+            </select>
+          </div>
+           <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Статус</label>
+            <select
+              value={formData.status}
+              onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+            >
+              <option value="free">Вільний</option>
+              <option value="working">Працює</option>
+              <option value="unavailable">Недоступний</option>
+            </select>
+          </div>
 
-                <div className="w-full md:w-2/3 bg-gray-100 rounded-[40px] p-8 flex items-center justify-center relative border border-gray-200 shadow-inner">
-                    {selectedWorker && !isEditing ? (
-                        <div className="text-center w-full max-w-md">
-                            <div className="absolute top-8 right-8 flex gap-2">
-                                <button onClick={() => { 
-                                    setFormData({...selectedWorker, password: '', car_id: selectedWorker.car?.id || ''}); 
-                                    setIsEditing(true); 
-                                }} className="p-3 bg-white rounded-full shadow-sm hover:bg-[#56FF2B] transition"><Edit2 size={20}/></button>
-                                <button onClick={async () => {
-                                    if(window.confirm("Видалити?")) { await api.delete(`/workers/${selectedWorker.id}`); setRefresh(p+1); resetForm(); }
-                                }} className="p-3 bg-white rounded-full shadow-sm hover:bg-red-500 hover:text-white transition"><Trash2 size={20}/></button>
-                            </div>
-                            <div className="mx-auto mb-6 bg-white rounded-full w-32 h-32 flex items-center justify-center shadow-lg border-4 border-[#56FF2B]"><User size={64}/></div>
-                            <h2 className="text-3xl font-black uppercase mb-1">{selectedWorker.full_name}</h2>
-                            <p className="text-[#56FF2B] font-black mb-8">@{selectedWorker.username}</p>
-                            <div className="bg-white rounded-[30px] p-6 text-left shadow-sm space-y-4 border border-gray-200">
-                                <div className="flex items-center gap-4 font-bold"><Clock className="text-[#56FF2B]"/> {selectedWorker.start_time} — {selectedWorker.end_time}</div>
-                                <div className="flex items-center gap-4 font-bold"><Truck className="text-[#56FF2B]"/> {selectedWorker.car ? `${selectedWorker.car.name} [${selectedWorker.car.number_plate}]` : 'Авто не призначено'}</div>
-                            </div>
-                        </div>
-                    ) : (
-                        <form onSubmit={handleSave} className="w-full max-w-lg bg-white p-8 rounded-[40px] shadow-xl border border-gray-200">
-                            <h2 className="text-2xl font-black uppercase mb-6 text-center">{isEditing ? 'Редагування' : 'Реєстрація'}</h2>
-                            <div className="space-y-4">
-                                <input className="w-full p-4 bg-gray-50 rounded-2xl border focus:border-[#56FF2B] outline-none font-bold" placeholder="Повне ім'я" required value={formData.full_name} onChange={e => setFormData({...formData, full_name: e.target.value})} />
-                                <div className="grid grid-cols-2 gap-4">
-                                    <input className="p-4 bg-gray-50 rounded-2xl border focus:border-[#56FF2B] outline-none font-bold" placeholder="Логін" required value={formData.username} onChange={e => setFormData({...formData, username: e.target.value})} />
-                                    <input className="p-4 bg-gray-50 rounded-2xl border focus:border-[#56FF2B] outline-none font-bold" type="password" placeholder="Пароль" required={!isEditing} value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
-                                </div>
-                                <select className="w-full p-4 bg-gray-50 rounded-2xl border font-bold outline-none" value={formData.position} onChange={e => setFormData({...formData, position: e.target.value})}>
-                                    <option value="driver">Водій</option>
-                                    <option value="manager">Менеджер</option>
-                                </select>
-                                {formData.position === 'driver' && (
-                                    <select className="w-full p-4 bg-white border-2 border-[#56FF2B] rounded-2xl font-bold outline-none" value={formData.car_id} onChange={e => setFormData({...formData, car_id: e.target.value})}>
-                                        <option value="">Оберіть транспорт</option>
-                                        <option value="0">Без автомобіля</option>
-                                        {cars.map(c => <option key={c.id} value={c.id}>{c.name} ({c.number_plate})</option>)}
-                                    </select>
-                                )}
-                                <button className="w-full bg-[#56FF2B] py-5 rounded-2xl font-black text-lg shadow-lg hover:brightness-95 transition-all flex items-center justify-center gap-2 uppercase tracking-tighter"><Save size={22}/> Зберегти дані</button>
-                            </div>
-                        </form>
-                    )}
-                </div>
-            </div>
+          <div className="lg:col-span-5 flex justify-end gap-3 mt-4">
+            {editingId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setFormData({ username: "", full_name: "", position: "driver", status: "free", password: "" });
+                }}
+                className="px-4 py-2.5 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 transition-colors font-medium"
+              >
+                Скасувати
+              </button>
+            )}
+            <button
+              type="submit"
+              className="px-4 py-2.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors font-medium flex items-center gap-2 shadow-sm"
+            >
+              <UserPlus className="w-4 h-4" />
+              {editingId ? "Зберегти" : "Додати"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 flex-grow overflow-hidden flex flex-col">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">ID</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Логін</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">ПІБ</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Роль</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Статус</th>
+                <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Дії</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {workers.map((worker) => (
+                <tr key={worker.id} className="hover:bg-gray-50 transition-colors">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{worker.id}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{worker.username}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{worker.full_name}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <span className="flex items-center gap-1">
+                      {worker.position === 'manager' ? <Shield className="w-4 h-4 text-purple-600" /> : <User className="w-4 h-4 text-green-600" />}
+                      {worker.position === 'manager' ? 'Менеджер' : 'Водій'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm">
+                     <span className={`px-2.5 py-1 text-xs font-medium rounded-full border ${
+                      worker.status === 'free' ? 'bg-green-50 text-green-700 border-green-200' :
+                      worker.status === 'working' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                      'bg-red-50 text-red-700 border-red-200'
+                    }`}>
+                      {worker.status}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button onClick={() => handleEdit(worker)} className="text-blue-600 hover:text-blue-900 mr-4 inline-flex items-center gap-1">
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handleDelete(worker.id)} className="text-red-600 hover:text-red-900 inline-flex items-center gap-1">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-    );
-};
-
-export default EmployeesSection;
+      </div>
+    </div>
+  );
+}

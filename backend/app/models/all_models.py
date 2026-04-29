@@ -16,10 +16,23 @@ class OrderStatusEnum(str, enum.Enum):
     delivered = "delivered"
     canceled = "canceled"
 
+class CarStatusEnum(str, enum.Enum):
+    working = "working"
+    available = "available"
+    unavailable = "unavailable"
+
+class WorkerStatusEnum(str, enum.Enum):
+    working = "working"
+    free = "free"
+    unavailable = "unavailable"
+
 class Company(Base):
     __tablename__ = "companies"
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(256), nullable=False)
+    warehouse_address = Column(String(512), nullable=True)
+    work_day_start = Column(String(10), default="08:00")
+    work_day_end = Column(String(10), default="18:00")
     
     workers = relationship("Worker", back_populates="company")
     cars = relationship("Car", back_populates="company")
@@ -31,8 +44,8 @@ class Worker(Base):
     hashed_password = Column(String(256), nullable=False)
     full_name = Column(String(256))
     position = Column(Enum(PositionEnum), default=PositionEnum.driver)
+    status = Column(Enum(WorkerStatusEnum), default=WorkerStatusEnum.free)
     
-    # НОВІ ПОЛЯ: Години роботи (зберігаємо як рядки "09:00", "18:00")
     start_time = Column(String(10), nullable=True) 
     end_time = Column(String(10), nullable=True)
 
@@ -50,6 +63,7 @@ class Car(Base):
     max_weight = Column(Integer)
     company_id = Column(Integer, ForeignKey("companies.id"))
     driver_id = Column(Integer, ForeignKey("workers.id"), nullable=True, unique=True)
+    status = Column(Enum(CarStatusEnum), default=CarStatusEnum.available)
 
     company = relationship("Company", back_populates="cars")
     driver = relationship("Worker", back_populates="car")
@@ -59,16 +73,14 @@ class Order(Base):
     id = Column(Integer, primary_key=True, index=True)
     address = Column(String(512), nullable=False)
     description = Column(Text, nullable=True)
-    start_time = Column(String(10), nullable=False) # "10:00"
-    end_time = Column(String(10), nullable=False)   # "12:00"
+    start_time = Column(String(10), nullable=False) 
+    end_time = Column(String(10), nullable=False)   
     status = Column(Enum(OrderStatusEnum), default=OrderStatusEnum.new)
     creation_date = Column(DateTime(timezone=True), server_default=func.now())
     
-    # Зв'язки
     company_id = Column(Integer, ForeignKey("companies.id"))
-    worker_created_id = Column(Integer, ForeignKey("workers.id"), nullable=True) # Хто створив (менеджер)
-    driver_id = Column(Integer, ForeignKey("workers.id"), nullable=True)         # Хто везе (водій)
+    worker_created_id = Column(Integer, ForeignKey("workers.id"), nullable=True) 
+    driver_id = Column(Integer, ForeignKey("workers.id"), nullable=True)         
 
-    # ORM зв'язки (для зручності)
     driver = relationship("Worker", foreign_keys=[driver_id])
     creator = relationship("Worker", foreign_keys=[worker_created_id])

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { Clock, CheckCircle, LogOut, Package, Truck } from 'lucide-react';
+import { Clock, CheckCircle, LogOut, Package, Truck, Play } from 'lucide-react';
 
 const DriverDashboard = () => {
     const { user, logout } = useAuth();
@@ -11,7 +11,7 @@ const DriverDashboard = () => {
     const fetchOrders = async () => {
         try {
             const response = await api.get('/orders/my');
-            const activeOrders = response.data.filter(o => o.status !== 'delivered');
+            const activeOrders = response.data.filter(o => o.status !== 'delivered' && o.status !== 'canceled');
             setOrders(activeOrders);
         } catch (error) {
             console.error("Помилка завантаження", error);
@@ -24,17 +24,33 @@ const DriverDashboard = () => {
         fetchOrders();
     }, []);
 
-    const handleCompleteOrder = async (orderId) => {
-        if (!window.confirm("Підтвердити доставку?")) return;
+    const updateOrderStatus = async (orderId, newStatus) => {
         try {
-            await api.patch(`/orders/${orderId}/complete`);
+            await api.patch(`/orders/${orderId}/status`, { status: newStatus });
             fetchOrders(); 
         } catch (error) {
+            console.error("Помилка оновлення статусу", error);
             alert("Помилка оновлення статусу");
         }
     };
 
+    const handleStartRoute = async () => {
+        const newOrders = orders.filter((o) => o.status === "new");
+        if (newOrders.length === 0) return;
+
+        try {
+            for (const order of newOrders) {
+                await api.patch(`/orders/${order.id}/status`, { status: "in_progress" });
+            }
+            fetchOrders();
+        } catch (error) {
+            console.error("Помилка початку маршруту", error);
+            alert("Сталася помилка при запуску маршруту");
+        }
+    };
+
     const currentOrder = orders.length > 0 ? orders[0] : null;
+    const hasNewOrders = orders.some((o) => o.status === "new");
 
     return (
         <div className="h-screen bg-white font-sans flex flex-col overflow-hidden">
@@ -44,7 +60,7 @@ const DriverDashboard = () => {
                     <h1 className="text-xl font-black tracking-widest uppercase">ROS.DRIVER</h1>
                 </div>
                 <div className="flex items-center gap-4">
-                    <span className="font-bold text-white text-sm hidden sm:block">{user.name}</span>
+                    <span className="font-bold text-white text-sm hidden sm:block">{user?.name || "Водій"}</span>
                     <button onClick={logout} className="bg-white/10 p-2 rounded-full hover:bg-white/20 transition">
                         <LogOut size={18}/>
                     </button>
@@ -72,6 +88,14 @@ const DriverDashboard = () => {
                                         <Clock size={18}/>
                                         {currentOrder.start_time} - {currentOrder.end_time}
                                     </div>
+                                    <div className="mt-2">
+                                        <span className={`px-2 py-1 text-xs font-bold uppercase rounded ${
+                                            currentOrder.status === 'new' ? 'bg-yellow-200 text-yellow-800' : 
+                                            'bg-blue-200 text-blue-800'
+                                        }`}>
+                                            {currentOrder.status}
+                                        </span>
+                                    </div>
                                 </div>
 
                                 {currentOrder.description && (
@@ -81,16 +105,47 @@ const DriverDashboard = () => {
                                     </div>
                                 )}
 
-                                <div className="mt-auto">
-                                    <button 
-                                        onClick={() => handleCompleteOrder(currentOrder.id)}
-                                        className="w-full bg-black text-[#56FF2B] py-6 rounded-[2rem] font-black text-xl shadow-xl hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 uppercase tracking-wider"
-                                    >
-                                        <CheckCircle size={28}/> 
-                                        Виконано
-                                    </button>
+                                <div className="mt-auto flex flex-col gap-3">
+                                    {currentOrder.status === 'in_progress' && (
+                                        <button 
+                                            onClick={() => {
+                                                if (window.confirm("Підтвердити доставку?")) {
+                                                    updateOrderStatus(currentOrder.id, "delivered");
+                                                }
+                                            }}
+                                            className="w-full bg-black text-[#56FF2B] py-6 rounded-[2rem] font-black text-xl shadow-xl hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 uppercase tracking-wider"
+                                        >
+                                            <CheckCircle size={28}/> 
+                                            Виконано
+                                        </button>
+                                    )}
+
+                                    {(currentOrder.status === 'new' || currentOrder.status === 'in_progress') && (
+                                        <button 
+                                            onClick={() => {
+                                                if(window.confirm("Ви впевнені, що хочете скасувати це замовлення?")) {
+                                                    updateOrderStatus(currentOrder.id, "canceled");
+                                                }
+                                            }}
+                                            className="w-full bg-white text-red-500 border-2 border-red-500 py-4 rounded-[2rem] font-bold text-lg shadow-sm hover:bg-red-50 active:scale-95 transition-all flex items-center justify-center uppercase tracking-wider"
+                                        >
+                                            Скасувати
+                                        </button>
+                                    )}
                                 </div>
                             </div>
+                            
+                            {hasNewOrders && (
+                                <div className="mt-6 pt-6 border-t-2 border-gray-200">
+                                    <button 
+                                        onClick={handleStartRoute}
+                                        className="w-full bg-blue-600 text-white py-4 rounded-[2rem] font-black text-xl shadow-xl hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3 uppercase tracking-wider"
+                                    >
+                                        <Play size={24}/>
+                                        Почати замовлення
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     ) : (
                         <div className="flex flex-col items-center justify-center h-full text-center animate-in zoom-in duration-500">
@@ -127,7 +182,6 @@ const DriverDashboard = () => {
                             </div>
                         )}
                     </div>
-
                 </div>
 
             </div>

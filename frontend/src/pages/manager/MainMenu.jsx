@@ -1,11 +1,13 @@
 import React from 'react';
-import { PlusCircle, Truck, Users } from 'lucide-react';
+import { PlusCircle, Truck, Users, Building, Map } from 'lucide-react';
 
 const MainMenu = ({ setActiveTab }) => {
     const items = [
         { id: 'delivery',  label: 'Нова доставка', icon: PlusCircle, color: 'text-black'},
         { id: 'fleet',     label: 'Автопарк', icon: Truck, color: 'text-black' },
         { id: 'employees', label: 'Співробітники', icon: Users, color: 'text-black' },
+        { id: 'company', label : 'Компанія', icon: Building, color: 'text-black' },
+        { id: 'map', label : 'Мапа доставок', icon: Map, color: 'text-black' }
     ];
 
     return (
