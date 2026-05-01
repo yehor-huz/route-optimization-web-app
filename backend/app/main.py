@@ -49,6 +49,8 @@ def startup_event():
             new_company = all_models.Company(
                 name="ТОВ Швидка доставка",
                 warehouse_address="вулиця Хрещатик, 22, Київ, 02000",
+                latitude=0.0,  
+                longitude=0.0, 
                 work_day_start="08:00",
                 work_day_end="20:00"
             )

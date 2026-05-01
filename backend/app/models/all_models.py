@@ -1,6 +1,7 @@
 
 from sqlalchemy.orm import relationship
-from sqlalchemy import Column, Integer, String, ForeignKey, Enum, Boolean, DateTime, Text, Date # Додай Text, Date
+from sqlalchemy.sql import func
+from sqlalchemy import Column, Integer, String, ForeignKey, Enum, Boolean, DateTime, Text, Date, Float, JSON
 from sqlalchemy.sql import func
 from datetime import datetime
 import enum
@@ -31,6 +32,8 @@ class Company(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(256), nullable=False)
     warehouse_address = Column(String(512), nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
     work_day_start = Column(String(10), default="08:00")
     work_day_end = Column(String(10), default="18:00")
     
@@ -73,6 +76,8 @@ class Order(Base):
     id = Column(Integer, primary_key=True, index=True)
     address = Column(String(512), nullable=False)
     description = Column(Text, nullable=True)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
     start_time = Column(String(10), nullable=False) 
     end_time = Column(String(10), nullable=False)   
     status = Column(Enum(OrderStatusEnum), default=OrderStatusEnum.new)
@@ -81,6 +86,28 @@ class Order(Base):
     company_id = Column(Integer, ForeignKey("companies.id"))
     worker_created_id = Column(Integer, ForeignKey("workers.id"), nullable=True) 
     driver_id = Column(Integer, ForeignKey("workers.id"), nullable=True)         
-
+    route_id = Column(Integer, ForeignKey("routes.id"), nullable=True)
     driver = relationship("Worker", foreign_keys=[driver_id])
     creator = relationship("Worker", foreign_keys=[worker_created_id])
+    route = relationship("Route", back_populates="orders")
+
+class RouteStatusEnum(str, enum.Enum):
+    pending = "pending"           
+    in_progress = "in_progress"   
+    completed = "completed"       
+class Route(Base):
+    __tablename__ = "routes"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    driver_id = Column(Integer, ForeignKey("workers.id"), nullable=False)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
+    
+    status = Column(Enum(RouteStatusEnum), default=RouteStatusEnum.pending)
+    
+    order_sequence = Column(JSON, nullable=False) 
+    
+    created_at = Column(DateTime, default=func.now)
+    completed_at = Column(DateTime, nullable=True)
+
+    driver = relationship("Worker")
+    orders = relationship("Order", back_populates="route")

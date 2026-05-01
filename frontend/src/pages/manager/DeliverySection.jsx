@@ -24,15 +24,23 @@ const DeliverySection = ({ onBack }) => {
         if (points.some(p => !p.address)) return alert("Вкажіть адреси для всіх точок");
 
         try {
+            // Крок 1: Створюємо замовлення в базі даних (вони отримують статус 'new')
             await api.post('/orders/batch', {
                 order_data: points,
                 driver_ids: selectedDrivers
             });
-            alert("Доставку успішно розраховано та розподілено");
+
+            // Крок 2: Одразу запускаємо алгоритм для розрахунку маршрутів
+            const dispatchResponse = await api.post('/orders/dispatch');
+            
+            // Виводимо повідомлення від бекенду (наприклад: "Successfully calculated routes. 3 orders assigned...")
+            alert(dispatchResponse.data.message || "Доставку успішно розраховано та розподілено");
+            
             onBack();
         } catch (err) {
-            console.error("Batch creation error:", err);
-            alert(err.response?.data?.detail || "Помилка при створенні доставки");
+            console.error("Creation or Dispatch error:", err);
+            // Якщо помилка сталася на етапі створення АБО на етапі алгоритму, ми її побачимо
+            alert(err.response?.data?.detail || "Помилка при створенні або розрахунку доставки");
         }
     };
 

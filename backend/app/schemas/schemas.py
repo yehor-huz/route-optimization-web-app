@@ -67,19 +67,30 @@ class OrderBase(BaseModel):
     description: Optional[str] = None
     start_time: str
     end_time: str
-    status: OrderStatusEnum = OrderStatusEnum.new
+
+class OrderCreate(OrderBase):
+    pass
 
 class OrderResponse(OrderBase):
     id: int
+    status: str
+    company_id: int
+    worker_created_id: int
     driver_id: Optional[int] = None
-    creation_date: datetime
     
+    # --- NEW FIELDS WE JUST ADDED ---
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    route_id: Optional[int] = None
+
     class Config:
         from_attributes = True
 
 class CompanyBase(BaseModel):
     name: str
     warehouse_address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     work_day_start: Optional[str] = None
     work_day_end: Optional[str] = None
 
@@ -92,5 +103,27 @@ class CompanyUpdate(BaseModel):
 class CompanyResponse(CompanyBase):
     id: int
 
+    class Config:
+        from_attributes = True
+
+class RouteBase(BaseModel):
+    # Pydantic will automatically convert the MySQL JSON column into a Python List
+    order_sequence: List[int] 
+    status: str
+
+class RouteResponse(RouteBase):
+    id: int
+    driver_id: int
+    company_id: int
+    created_at: datetime
+    completed_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+# This is the "God Object" for the Driver Dashboard
+class RouteWithOrdersResponse(RouteResponse):
+    orders: List[OrderResponse]
+    
     class Config:
         from_attributes = True
