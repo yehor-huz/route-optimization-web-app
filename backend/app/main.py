@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import OperationalError
 from app.core.database import engine, SessionLocal
 from app.models import all_models
-from app.routers import auth, users, cars, orders 
+from app.routers import auth, users, cars, orders, routes
 from app.core.security import get_password_hash
 
 app = FastAPI(title="ROS API")
@@ -23,6 +23,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(cars.router)
 app.include_router(orders.router)
+app.include_router(routes.router)
 app.include_router(companies.router)
 
 @app.on_event("startup")
@@ -48,9 +49,9 @@ def startup_event():
             
             new_company = all_models.Company(
                 name="ТОВ Швидка доставка",
-                warehouse_address="вулиця Хрещатик, 22, Київ, 02000",
-                latitude=0.0,  
-                longitude=0.0, 
+                warehouse_address="Bohdana Havrylyshyna St, 24, Kyiv, 02000",
+                latitude=50.4556,  
+                longitude=30.474, 
                 work_day_start="08:00",
                 work_day_end="20:00"
             )

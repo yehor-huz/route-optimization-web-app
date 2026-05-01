@@ -6,6 +6,7 @@ const DeliverySection = ({ onBack }) => {
     const [drivers, setDrivers] = useState([]);
     const [selectedDrivers, setSelectedDrivers] = useState([]);
     const [points, setPoints] = useState([{ address: '', start_time: '10:00', end_time: '12:00', description: '' }]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     useEffect(() => {
         api.get('/workers/?status=free').then(r => {
@@ -20,27 +21,25 @@ const DeliverySection = ({ onBack }) => {
     };
 
     const handleCreate = async () => {
+        if (isSubmitting) return;
         if (selectedDrivers.length === 0) return alert("Оберіть хоча б одного водія");
-        if (points.some(p => !p.address)) return alert("Вкажіть адреси для всіх точок");
+        if (points.some(p => !p.address.trim())) return alert("Вкажіть адреси для всіх точок");
+
+        setIsSubmitting(true);
 
         try {
-            // Крок 1: Створюємо замовлення в базі даних (вони отримують статус 'new')
-            await api.post('/orders/batch', {
+            const response = await api.post('/orders/process-delivery', {
                 order_data: points,
                 driver_ids: selectedDrivers
             });
 
-            // Крок 2: Одразу запускаємо алгоритм для розрахунку маршрутів
-            const dispatchResponse = await api.post('/orders/dispatch');
-            
-            // Виводимо повідомлення від бекенду (наприклад: "Successfully calculated routes. 3 orders assigned...")
-            alert(dispatchResponse.data.message || "Доставку успішно розраховано та розподілено");
-            
+            alert(response.data.message || "Доставку успішно розраховано та розподілено");
             onBack();
         } catch (err) {
-            console.error("Creation or Dispatch error:", err);
-            // Якщо помилка сталася на етапі створення АБО на етапі алгоритму, ми її побачимо
-            alert(err.response?.data?.detail || "Помилка при створенні або розрахунку доставки");
+            console.error("Transaction error:", err);
+            alert(err.response?.data?.detail || "Помилка при обробці доставки.");
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -110,8 +109,11 @@ const DeliverySection = ({ onBack }) => {
                         </button>
                     </div>
 
-                    <button onClick={handleCreate} disabled={selectedDrivers.length === 0 || points.length === 0} className="absolute bottom-6 left-6 right-6 bg-black text-[#56FF2B] py-5 rounded-full font-black text-xl shadow-2xl hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 transition-all flex items-center justify-center gap-3 uppercase tracking-tighter">
-                        <Play fill="#56FF2B" size={24}/> Розрахувати маршрути
+                    <button 
+                        onClick={handleCreate} 
+                        disabled={isSubmitting || selectedDrivers.length === 0 || points.length === 0} 
+                        className="absolute bottom-6 left-6 right-6 bg-black text-[#56FF2B] py-5 rounded-full font-black text-xl shadow-2xl hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 transition-all flex items-center justify-center gap-3 uppercase tracking-tighter">
+                        <Play fill="#56FF2B" size={24}/> {isSubmitting ? 'Обробка...' : 'Розрахувати маршрути'}
                     </button>
                 </div>
             </div>
