@@ -10,6 +10,61 @@ from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/routes", tags=["routes"])
 
+@router.get("/queue", response_model=List[schemas.RouteWithOrdersResponse])
+def get_route_queue(
+    db: Session = Depends(get_db),
+    current_user: all_models.Worker = Depends(get_current_user)
+):
+    if current_user.position != all_models.PositionEnum.manager:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    queued_routes = db.query(all_models.Route).filter(
+        all_models.Route.company_id == current_user.company_id,
+        all_models.Route.status.in_([
+            all_models.RouteStatusEnum.pending,
+            all_models.RouteStatusEnum.scheduled
+        ])
+    ).all()
+
+    response_data = []
+    for route in queued_routes:
+        route_orders = db.query(all_models.Order).filter(
+            all_models.Order.route_id == route.id
+        ).all()
+        
+        sorted_orders = []
+        order_sequence_list = []
+        
+        if route.order_sequence:
+            if isinstance(route.order_sequence, str):
+                try:
+                    order_sequence_list = json.loads(route.order_sequence)
+                except json.JSONDecodeError:
+                    order_sequence_list = []
+            else:
+                order_sequence_list = route.order_sequence
+
+            order_map = {order.id: order for order in route_orders}
+            for order_id in order_sequence_list:
+                order_id_int = int(order_id)
+                if order_id_int in order_map:
+                    sorted_orders.append(order_map[order_id_int])
+        else:
+            sorted_orders = route_orders
+
+        response_data.append({
+            "id": route.id,
+            "driver_id": route.driver_id,
+            "company_id": route.company_id,
+            "status": route.status,
+            "order_sequence": order_sequence_list,
+            "created_at": route.created_at,
+            "completed_at": getattr(route, 'completed_at', None),
+            "orders": sorted_orders
+        })
+
+    return response_data
+
 @router.get("/my-active", response_model=schemas.RouteWithOrdersResponse)
 def get_my_active_route(
     db: Session = Depends(get_db),
@@ -158,8 +213,60 @@ def accept_route(
         if car:
             car.status = all_models.CarStatusEnum.working
 
+        # Synchronize corresponding orders
+        db.query(all_models.Order).filter(
+            all_models.Order.route_id == route.id
+        ).update({"status": all_models.OrderStatusEnum.in_progress})
+
         db.commit()
         return {"message": "Route accepted. Status updated to working."}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Database transaction failed: {str(e)}")
+    
+@router.get("/unassigned", response_model=List[schemas.OrderResponse])
+def get_unassigned_orders(
+    db: Session = Depends(get_db),
+    current_user: all_models.Worker = Depends(get_current_user)
+):
+    if current_user.position != all_models.PositionEnum.manager:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    return db.query(all_models.Order).filter(
+        all_models.Order.company_id == current_user.company_id,
+        all_models.Order.status == all_models.OrderStatusEnum.new
+    ).all()
+
+@router.delete("/{route_id}")
+def delete_queued_route(
+    route_id: int,
+    db: Session = Depends(get_db),
+    current_user: all_models.Worker = Depends(get_current_user)
+):
+    if current_user.position != all_models.PositionEnum.manager:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    route = db.query(all_models.Route).filter(
+        all_models.Route.id == route_id,
+        all_models.Route.company_id == current_user.company_id
+    ).first()
+
+    if not route:
+        raise HTTPException(status_code=404, detail="Route not found")
+
+    if route.status not in [all_models.RouteStatusEnum.pending, all_models.RouteStatusEnum.scheduled]:
+        raise HTTPException(status_code=400, detail="Cannot delete active or completed routes")
+
+    try:
+        db.query(all_models.Order).filter(all_models.Order.route_id == route.id).update({
+            "status": all_models.OrderStatusEnum.new,
+            "route_id": None,
+            "driver_id": None
+        })
+        
+        db.delete(route)
+        db.commit()
+        return {"message": "Route deleted. Orders reverted to new status."}
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Database transaction failed: {str(e)}")

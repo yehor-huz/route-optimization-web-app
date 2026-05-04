@@ -4,6 +4,7 @@ import os
 import numpy as np
 from dotenv import load_dotenv
 from cachetools import TTLCache
+from typing import Tuple, Optional
 
 load_dotenv()
 
@@ -75,3 +76,14 @@ def build_distance_matrix(coords):
                 distance_matrix[i][j] = distance_cache.get((coords[i], coords[j]), 10.0)
 
     return distance_matrix
+
+def geocode_address(address: str) -> Tuple[Optional[float], Optional[float]]:
+    try:
+        geocode_result = gmaps_client.geocode(address)
+        if geocode_result:
+            location = geocode_result[0]['geometry']['location']
+            return location['lat'], location['lng']
+        return None, None
+    except Exception as e:
+        print(f"Geocoding error: {e}")
+        return None, None

@@ -13,6 +13,7 @@ class PositionEnum(str, enum.Enum):
 
 class OrderStatusEnum(str, enum.Enum):
     new = "new"
+    assigned = "assigned" 
     in_progress = "in_progress"
     delivered = "delivered"
     canceled = "canceled"
@@ -92,9 +93,10 @@ class Order(Base):
     route = relationship("Route", back_populates="orders")
 
 class RouteStatusEnum(str, enum.Enum):
-    pending = "pending"           
-    in_progress = "in_progress"   
-    completed = "completed"       
+    pending = "pending"
+    scheduled = "scheduled" 
+    in_progress = "in_progress"
+    completed = "completed"    
 class Route(Base):
     __tablename__ = "routes"
     

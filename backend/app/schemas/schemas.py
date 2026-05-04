@@ -1,8 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime
-from app.models.all_models import PositionEnum, WorkerStatusEnum, CarStatusEnum, OrderStatusEnum
-
+from app.models.all_models import PositionEnum, WorkerStatusEnum, CarStatusEnum, OrderStatusEnum, RouteStatusEnum
 class CarBase(BaseModel):
     name: str
     number_plate: str
@@ -73,12 +72,11 @@ class OrderCreate(OrderBase):
 
 class OrderResponse(OrderBase):
     id: int
-    status: str
+    status: OrderStatusEnum
     company_id: int
     worker_created_id: int
     driver_id: Optional[int] = None
     
-    # --- NEW FIELDS WE JUST ADDED ---
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     route_id: Optional[int] = None
@@ -107,9 +105,8 @@ class CompanyResponse(CompanyBase):
         from_attributes = True
 
 class RouteBase(BaseModel):
-    # Pydantic will automatically convert the MySQL JSON column into a Python List
     order_sequence: List[int] 
-    status: str
+    status: RouteStatusEnum
 
 class RouteResponse(RouteBase):
     id: int
@@ -120,8 +117,6 @@ class RouteResponse(RouteBase):
 
     class Config:
         from_attributes = True
-
-# This is the "God Object" for the Driver Dashboard
 class RouteWithOrdersResponse(RouteResponse):
     orders: List[OrderResponse]
     

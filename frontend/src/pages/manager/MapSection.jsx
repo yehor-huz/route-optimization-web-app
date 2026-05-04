@@ -52,7 +52,6 @@ const MapSection = ({ onBack }) => {
         routes.forEach(route => {
             if (!route.orders || route.orders.length === 0) return;
 
-            // Parse sequence if necessary
             let sequence = route.order_sequence;
             if (typeof sequence === 'string') {
                 try {
@@ -66,7 +65,7 @@ const MapSection = ({ onBack }) => {
                 .map(id => route.orders.find(o => o.id === id))
                 .filter(Boolean);
 
-            if (sortedOrders.length < 2) return; // Need at least origin and destination
+            if (sortedOrders.length < 2) return; 
 
             const originOrder = sortedOrders[0];
             const destinationOrder = sortedOrders[sortedOrders.length - 1];

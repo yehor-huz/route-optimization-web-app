@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { Clock, CheckCircle, LogOut, Package, Truck, Play, MapPin } from 'lucide-react';
@@ -21,8 +21,9 @@ const DriverDashboard = () => {
         googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY
     });
 
-    const fetchActiveRoute = async () => {
+    const fetchActiveRoute = useCallback(async () => {
         try {
+            setLoading(true);
             const response = await api.get('/routes/my-active');
             setActiveRoute(response.data);
         } catch (error) {
@@ -34,7 +35,7 @@ const DriverDashboard = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         fetchActiveRoute();
@@ -51,7 +52,29 @@ const DriverDashboard = () => {
         );
 
         return () => navigator.geolocation.clearWatch(watchId);
-    }, []);
+    }, [fetchActiveRoute]);
+
+    // Added polling to pick up promoted routes if currently idle
+    useEffect(() => {
+        if (activeRoute) return;
+        const interval = setInterval(() => {
+            fetchActiveRoute();
+        }, 15000);
+        return () => clearInterval(interval);
+    }, [activeRoute, fetchActiveRoute]);
+
+    const handleAcceptRoute = async () => {
+        if (!activeRoute) return;
+        setIsAccepting(true);
+        try {
+            await api.patch(`/routes/${activeRoute.id}/accept`);
+            setActiveRoute(prev => ({ ...prev, status: 'in_progress' }));
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setIsAccepting(false);
+        }
+    };
 
     const remainingOrders = useMemo(() => {
         if (!activeRoute || !activeRoute.order_sequence) return [];
@@ -67,10 +90,13 @@ const DriverDashboard = () => {
 
         return sequence
             .map(id => activeRoute.orders.find(o => o.id === id))
-            .filter(o => o && o.status === 'in_progress');
+            // Enforce grouped logical OR constraints
+            .filter(o => o && (o.status === 'in_progress' || o.status === 'assigned')); 
     }, [activeRoute]);
 
     const currentOrder = remainingOrders.length > 0 ? remainingOrders[0] : null;
+
+    const DEPOT_COORDINATES = { lat: 50.4556, lng: 30.474 };
 
     useEffect(() => {
         if (!isLoaded || remainingOrders.length === 0 || activeRoute?.status === 'pending') {
@@ -78,68 +104,53 @@ const DriverDashboard = () => {
             return;
         }
 
-        const origin = currentLocation || (
-            remainingOrders[0].latitude 
-                ? { lat: parseFloat(remainingOrders[0].latitude), lng: parseFloat(remainingOrders[0].longitude) } 
-                : remainingOrders[0].address
-        );
+        const directionsService = new window.google.maps.DirectionsService();
 
-        const destinationOrder = remainingOrders[remainingOrders.length - 1];
-        const destination = destinationOrder.latitude 
-            ? { lat: parseFloat(destinationOrder.latitude), lng: parseFloat(destinationOrder.longitude) } 
-            : destinationOrder.address;
-        
-        const waypoints = remainingOrders.slice(0, -1).map(order => ({
-            location: order.latitude ? { lat: parseFloat(order.latitude), lng: parseFloat(order.longitude) } : order.address,
+        // Map all remaining orders strictly as waypoints
+        const waypoints = remainingOrders.map(order => ({
+            location: order.latitude 
+                ? { lat: parseFloat(order.latitude), lng: parseFloat(order.longitude) } 
+                : order.address,
             stopover: true
         }));
 
-        const directionsService = new window.google.maps.DirectionsService();
         directionsService.route(
             {
-                origin: origin,
-                destination: destination,
+                origin: DEPOT_COORDINATES,
+                destination: DEPOT_COORDINATES,
                 waypoints: waypoints,
                 travelMode: window.google.maps.TravelMode.DRIVING,
+                optimizeWaypoints: false // Strict adherence to backend solver sequence
             },
             (result, status) => {
                 if (status === window.google.maps.DirectionsStatus.OK) {
                     setDirectionsResponse(result);
                 } else {
-                    console.error(status);
+                    console.error(`Directions request failed: ${status}`);
                 }
             }
         );
-    }, [currentLocation, remainingOrders, isLoaded, activeRoute]);
-
-    const handleAcceptRoute = async () => {
-        if (!activeRoute) return;
-        setIsAccepting(true);
-        try {
-            await api.patch(`/routes/${activeRoute.id}/accept`);
-            setActiveRoute(prev => ({ ...prev, status: 'in_progress' }));
-        } catch (error) {
-            console.error("Failed to accept route", error);
-            alert("Помилка при прийнятті маршруту.");
-        } finally {
-            setIsAccepting(false);
-        }
-    };
+    }, [remainingOrders, isLoaded, activeRoute]);
 
     const handleOrderDelivered = async (orderId) => {
         try {
             await api.patch(`/orders/${orderId}/status`, { status: 'delivered' });
             
-            setActiveRoute(prevRoute => {
-                if (!prevRoute) return prevRoute;
-                const updatedOrders = prevRoute.orders.map(o => 
-                    o.id === orderId ? { ...o, status: 'delivered' } : o
-                );
-                return { ...prevRoute, orders: updatedOrders };
-            });
+            if (remainingOrders.length === 1) {
+                setActiveRoute(null);
+                setDirectionsResponse(null);
+                await fetchActiveRoute();
+            } else {
+                setActiveRoute(prevRoute => {
+                    if (!prevRoute) return prevRoute;
+                    const updatedOrders = prevRoute.orders.map(o => 
+                        o.id === orderId ? { ...o, status: 'delivered' } : o
+                    );
+                    return { ...prevRoute, orders: updatedOrders };
+                });
+            }
         } catch (error) {
             console.error(error);
-            alert("Помилка оновлення статусу.");
         }
     };
 
