@@ -11,6 +11,7 @@ const DriverDashboard = () => {
     
     const [activeRoute, setActiveRoute] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [isAccepting, setIsAccepting] = useState(false);
     
     const [currentLocation, setCurrentLocation] = useState(null);
     const [directionsResponse, setDirectionsResponse] = useState(null);
@@ -72,7 +73,7 @@ const DriverDashboard = () => {
     const currentOrder = remainingOrders.length > 0 ? remainingOrders[0] : null;
 
     useEffect(() => {
-        if (!isLoaded || remainingOrders.length === 0) {
+        if (!isLoaded || remainingOrders.length === 0 || activeRoute?.status === 'pending') {
             setDirectionsResponse(null);
             return;
         }
@@ -109,7 +110,21 @@ const DriverDashboard = () => {
                 }
             }
         );
-    }, [currentLocation, remainingOrders, isLoaded]);
+    }, [currentLocation, remainingOrders, isLoaded, activeRoute]);
+
+    const handleAcceptRoute = async () => {
+        if (!activeRoute) return;
+        setIsAccepting(true);
+        try {
+            await api.patch(`/routes/${activeRoute.id}/accept`);
+            setActiveRoute(prev => ({ ...prev, status: 'in_progress' }));
+        } catch (error) {
+            console.error("Failed to accept route", error);
+            alert("Помилка при прийнятті маршруту.");
+        } finally {
+            setIsAccepting(false);
+        }
+    };
 
     const handleOrderDelivered = async (orderId) => {
         try {
@@ -156,6 +171,22 @@ const DriverDashboard = () => {
                         {loading ? (
                             <div className="animate-pulse flex flex-col gap-4">
                                 {[1, 2, 3].map(i => <div key={i} className="h-24 bg-gray-200 border-2 border-gray-300"></div>)}
+                            </div>
+                        ) : activeRoute?.status === 'pending' ? (
+                            <div className="h-full flex flex-col items-center justify-center text-center border-4 border-black p-8 bg-gray-50">
+                                <Package size={64} className="mb-4" />
+                                <h3 className="font-black text-2xl uppercase tracking-widest mb-2">Нове Призначення</h3>
+                                <p className="font-bold text-gray-500 mb-8">
+                                    Кількість точок: {remainingOrders.length}
+                                </p>
+                                <button 
+                                    onClick={handleAcceptRoute}
+                                    disabled={isAccepting}
+                                    className="w-full bg-black text-white py-4 font-black text-xl uppercase tracking-widest hover:bg-gray-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                                >
+                                    <Play fill="white" size={24} />
+                                    {isAccepting ? 'Обробка...' : 'Прийняти Маршрут'}
+                                </button>
                             </div>
                         ) : remainingOrders.length > 0 ? (
                             remainingOrders.map((order, index) => (
@@ -204,6 +235,14 @@ const DriverDashboard = () => {
                             <div className="animate-pulse text-gray-500 font-bold uppercase tracking-widest flex items-center gap-2">
                                 <MapPin className="animate-bounce" /> Завантаження карти...
                             </div>
+                        ) : activeRoute?.status === 'pending' ? (
+                             <div className="flex flex-col items-center opacity-50 pointer-events-none">
+                                <div className="absolute inset-0 opacity-10" style={{backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '20px 20px'}}></div>
+                                <MapPin size={120} className="text-gray-500 relative z-10" />
+                                <h3 className="text-2xl font-black text-gray-500 mt-4 uppercase tracking-widest relative z-10 text-center">
+                                    Очікування підтвердження<br/>маршруту
+                                </h3>
+                            </div>
                         ) : remainingOrders.length > 0 ? (
                             <div className="w-full h-full relative">
                                 <GoogleMap
@@ -226,7 +265,7 @@ const DriverDashboard = () => {
                                 </GoogleMap>
 
                                 <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 bg-black text-white px-6 py-3 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.5)] font-black text-sm uppercase tracking-wider border-2 border-black z-10 flex items-center gap-2 whitespace-nowrap">
-                                    <MapPin size={16} /> Наступна зупинка: {currentOrder.address}
+                                    <MapPin size={16} /> Наступна зупинка: {currentOrder?.address}
                                 </div>
                             </div>
                         ) : (

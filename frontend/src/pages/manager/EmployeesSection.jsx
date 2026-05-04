@@ -1,7 +1,6 @@
-// frontend/src/pages/manager/EmployeesSection.jsx
 import { useState, useEffect } from "react";
 import axios from "../../api/axios";
-import { UserPlus, Edit2, Trash2, Shield, User } from "lucide-react";
+import { UserPlus, Edit2, Trash2, Shield, User, Clock } from "lucide-react";
 
 export default function EmployeesSection({ onBack }) {
   const [workers, setWorkers] = useState([]);
@@ -12,6 +11,8 @@ export default function EmployeesSection({ onBack }) {
     position: "driver",
     status: "free",
     password: "",
+    start_time: "09:00",
+    end_time: "18:00",
   });
 
   useEffect(() => {
@@ -34,7 +35,9 @@ export default function EmployeesSection({ onBack }) {
       full_name: worker.full_name || "",
       position: worker.position,
       status: worker.status,
-      password: "", 
+      password: "",
+      start_time: worker.start_time || "09:00",
+      end_time: worker.end_time || "18:00",
     });
   };
 
@@ -51,7 +54,15 @@ export default function EmployeesSection({ onBack }) {
       }
       
       setEditingId(null);
-      setFormData({ username: "", full_name: "", position: "driver", status: "free", password: "" });
+      setFormData({ 
+        username: "", 
+        full_name: "", 
+        position: "driver", 
+        status: "free", 
+        password: "",
+        start_time: "09:00",
+        end_time: "18:00"
+      });
       fetchWorkers();
     } catch (error) {
       console.error(error);
@@ -90,7 +101,7 @@ export default function EmployeesSection({ onBack }) {
           <UserPlus className="w-5 h-5 text-gray-500" />
           {editingId ? "Редагувати працівника" : "Новий працівник"}
         </h3>
-        <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+        <form onSubmit={handleSave} className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4 items-end">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Логін</label>
             <input
@@ -124,6 +135,26 @@ export default function EmployeesSection({ onBack }) {
             />
           </div>
           <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Початок зміни</label>
+            <input
+              type="time"
+              value={formData.start_time}
+              onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Кінець зміни</label>
+            <input
+              type="time"
+              value={formData.end_time}
+              onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
+              className="w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 p-2.5 border bg-gray-50"
+              required
+            />
+          </div>
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Роль</label>
             <select
               value={formData.position}
@@ -147,13 +178,21 @@ export default function EmployeesSection({ onBack }) {
             </select>
           </div>
 
-          <div className="lg:col-span-5 flex justify-end gap-3 mt-4">
+          <div className="lg:col-span-7 flex justify-end gap-3 mt-4">
             {editingId && (
               <button
                 type="button"
                 onClick={() => {
                   setEditingId(null);
-                  setFormData({ username: "", full_name: "", position: "driver", status: "free", password: "" });
+                  setFormData({ 
+                    username: "", 
+                    full_name: "", 
+                    position: "driver", 
+                    status: "free", 
+                    password: "",
+                    start_time: "09:00",
+                    end_time: "18:00"
+                  });
                 }}
                 className="px-4 py-2.5 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 transition-colors font-medium"
               >
@@ -180,6 +219,7 @@ export default function EmployeesSection({ onBack }) {
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Логін</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">ПІБ</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Роль</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Графік</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Статус</th>
                 <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Дії</th>
               </tr>
@@ -194,6 +234,12 @@ export default function EmployeesSection({ onBack }) {
                     <span className="flex items-center gap-1">
                       {worker.position === 'manager' ? <Shield className="w-4 h-4 text-purple-600" /> : <User className="w-4 h-4 text-green-600" />}
                       {worker.position === 'manager' ? 'Менеджер' : 'Водій'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-4 h-4 text-gray-400" />
+                      {worker.start_time?.substring(0, 5) || "—"} - {worker.end_time?.substring(0, 5) || "—"}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm">

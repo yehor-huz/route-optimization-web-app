@@ -7,6 +7,7 @@ import EmployeesSection from './manager/EmployeesSection';
 import FleetSection from './manager/FleetSection';
 import DeliverySection from './manager/DeliverySection';
 import CompanySection from './manager/CompanySection';
+import MapSection from './manager/MapSection';
 
 const ManagerDashboard = () => {
     const { user, logout } = useAuth();

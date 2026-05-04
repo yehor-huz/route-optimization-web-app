@@ -196,6 +196,7 @@ def get_my_orders(db: Session = Depends(get_db), current_user: all_models.Worker
 
 
 @router.patch("/{order_id}/status")
+@router.patch("/{order_id}/status")
 def update_order_status(
     order_id: int, 
     status_update: OrderStatusUpdate,
@@ -210,7 +211,13 @@ def update_order_status(
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
         
-        if order.driver_id != current_user.id:
+        is_authorized = order.driver_id == current_user.id
+        if not is_authorized and order.route_id:
+            route = db.query(all_models.Route).filter(all_models.Route.id == order.route_id).first()
+            if route and route.driver_id == current_user.id:
+                is_authorized = True
+
+        if not is_authorized:
             raise HTTPException(status_code=403, detail="Not authorized for this order")
 
         order.status = status_update.status
@@ -225,7 +232,7 @@ def update_order_status(
                 
         elif status_update.status in [all_models.OrderStatusEnum.delivered, all_models.OrderStatusEnum.canceled]:
             active_orders = db.query(all_models.Order).filter(
-                all_models.Order.driver_id == current_user.id,
+                all_models.Order.route_id == order.route_id,
                 all_models.Order.status.in_([
                     all_models.OrderStatusEnum.new, 
                     all_models.OrderStatusEnum.in_progress
@@ -236,6 +243,12 @@ def update_order_status(
                 driver.status = all_models.WorkerStatusEnum.free
                 if car:
                     car.status = all_models.CarStatusEnum.available
+                
+                if order.route_id:
+                    route = db.query(all_models.Route).filter(all_models.Route.id == order.route_id).first()
+                    if route:
+                        route.status = all_models.RouteStatusEnum.completed
+                        route.completed_at = datetime.now()
 
         db.commit()
         return {"message": "Order status updated"}
